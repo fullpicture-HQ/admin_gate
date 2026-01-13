@@ -36,15 +36,17 @@ RSpec.describe "Rails Integration", type: :request do
   end
 
   describe "protected routes" do
+    # Routes are mounted at /admin/engine and /admin/monitoring due to scope
+
     context "without credentials" do
       it "returns 401 for admin engine" do
-        get "/admin_engine"
+        get "/admin/engine"
 
         expect(response).to have_http_status(:unauthorized)
       end
 
       it "returns 401 for monitoring" do
-        get "/monitoring"
+        get "/admin/monitoring"
 
         expect(response).to have_http_status(:unauthorized)
       end
@@ -59,27 +61,27 @@ RSpec.describe "Rails Integration", type: :request do
       end
 
       it "allows access with valid credentials" do
-        get "/admin_engine", headers: basic_auth_header("admin", "secret")
+        get "/admin/engine", headers: basic_auth_header("admin", "secret")
 
         expect(response).to have_http_status(:ok)
         expect(response.body).to eq("FakeAdminEngine OK")
       end
 
       it "allows access to monitoring with valid credentials" do
-        get "/monitoring", headers: basic_auth_header("admin", "secret")
+        get "/admin/monitoring", headers: basic_auth_header("admin", "secret")
 
         expect(response).to have_http_status(:ok)
         expect(response.body).to eq("FakeMonitoringEngine OK")
       end
 
       it "denies access with invalid credentials" do
-        get "/admin_engine", headers: basic_auth_header("wrong", "wrong")
+        get "/admin/engine", headers: basic_auth_header("wrong", "wrong")
 
         expect(response).to have_http_status(:unauthorized)
       end
 
       it "denies access without credentials" do
-        get "/admin_engine"
+        get "/admin/engine"
 
         expect(response).to have_http_status(:unauthorized)
       end
@@ -92,7 +94,7 @@ RSpec.describe "Rails Integration", type: :request do
       end
 
       it "allows access with env var credentials" do
-        get "/admin_engine", headers: basic_auth_header("env_admin", "env_secret")
+        get "/admin/engine", headers: basic_auth_header("env_admin", "env_secret")
 
         expect(response).to have_http_status(:ok)
       end
@@ -108,13 +110,13 @@ RSpec.describe "Rails Integration", type: :request do
       end
 
       it "uses custom authenticator" do
-        get "/admin_engine", headers: basic_auth_header("custom_user", "custom_pass")
+        get "/admin/engine", headers: basic_auth_header("custom_user", "custom_pass")
 
         expect(response).to have_http_status(:ok)
       end
 
       it "rejects other credentials" do
-        get "/admin_engine", headers: basic_auth_header("admin", "secret")
+        get "/admin/engine", headers: basic_auth_header("admin", "secret")
 
         expect(response).to have_http_status(:unauthorized)
       end
@@ -130,13 +132,13 @@ RSpec.describe "Rails Integration", type: :request do
     end
 
     it "protects nested paths under mounted engine" do
-      get "/admin_engine/some/nested/path", headers: basic_auth_header("admin", "secret")
+      get "/admin/engine/some/nested/path", headers: basic_auth_header("admin", "secret")
 
       expect(response).to have_http_status(:ok)
     end
 
     it "requires auth for nested paths" do
-      get "/admin_engine/some/nested/path"
+      get "/admin/engine/some/nested/path"
 
       expect(response).to have_http_status(:unauthorized)
     end

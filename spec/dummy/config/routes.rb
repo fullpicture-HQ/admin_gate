@@ -10,9 +10,9 @@ unless defined?(FakeMonitoringEngine)
 end
 
 Rails.application.routes.draw do
-  with_admin_gate do
-    mount FakeAdminEngine, at: "admin_engine"
-    mount FakeMonitoringEngine, at: "monitoring"
+  with_admin_gate(root: "admin") do
+    mount FakeAdminEngine, at: "/engine"
+    mount FakeMonitoringEngine, at: "/monitoring"
   end
 
   get "public" => "application#public_action"

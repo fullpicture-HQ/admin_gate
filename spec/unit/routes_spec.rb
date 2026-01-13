@@ -161,14 +161,20 @@ RSpec.describe AdminGate::DslExtension do
     Class.new do
       include AdminGate::DslExtension
 
-      attr_reader :mounted_apps
+      attr_reader :mounted_apps, :scoped_blocks
 
       def initialize
         @mounted_apps = []
+        @scoped_blocks = []
       end
 
       def mount(app, at: nil, **options)
         @mounted_apps << { app: app, at: at, options: options }
+      end
+
+      def scope(path, &block)
+        @scoped_blocks << path
+        instance_eval(&block) if block_given?
       end
     end
   end
@@ -176,60 +182,84 @@ RSpec.describe AdminGate::DslExtension do
   let(:mapper) { mapper_class.new }
 
   describe "#with_admin_gate" do
-    it "registers mounted paths" do
-      mapper.with_admin_gate do
-        mount "SidekiqWeb", at: "sidekiq"
+    describe "path registration" do
+      it "registers the root path" do
+        mapper.with_admin_gate(root: "admin") {}
+
+        expect(AdminGate::Routes.paths).to include("admin")
       end
 
-      expect(AdminGate::Routes.paths).to include("sidekiq")
-    end
+      it "strips leading slashes from root" do
+        mapper.with_admin_gate(root: "/admin") {}
 
-    it "still mounts the app" do
-      mapper.with_admin_gate do
-        mount "SidekiqWeb", at: "sidekiq"
+        expect(AdminGate::Routes.paths).to include("admin")
+        expect(AdminGate::Routes.paths).not_to include("/admin")
       end
 
-      expect(mapper.mounted_apps).to include({ app: "SidekiqWeb", at: "sidekiq", options: {} })
-    end
+      it "can be called multiple times" do
+        mapper.with_admin_gate(root: "admin") {}
+        mapper.with_admin_gate(root: "internal") {}
 
-    it "restores original mount after block" do
-      mapper.with_admin_gate do
-        mount "SidekiqWeb", at: "sidekiq"
+        expect(AdminGate::Routes.paths).to include("admin", "internal")
       end
-
-      # Mount outside block should not register
-      mapper.mount "OtherApp", at: "other"
-
-      expect(AdminGate::Routes.paths).not_to include("other")
     end
 
-    it "handles multiple mounts" do
-      mapper.with_admin_gate do
-        mount "SidekiqWeb", at: "sidekiq"
-        mount "PgHero", at: "pghero"
-      end
-
-      expect(AdminGate::Routes.paths).to include("sidekiq", "pghero")
-    end
-
-    it "handles mount without :at option" do
-      expect {
-        mapper.with_admin_gate do
-          mount "SomeEngine", at: nil
+    describe "scope behavior" do
+      it "wraps block in scope(root) by default" do
+        mapper.with_admin_gate(root: "admin") do
+          mount "SomeEngine", at: "/dashboard"
         end
-      }.not_to raise_error
+
+        expect(mapper.scoped_blocks).to eq(["admin"])
+      end
+
+      it "does not scope when scope: false" do
+        mapper.with_admin_gate(root: "admin", scope: false) do
+          mount "SomeEngine", at: "/admin/dashboard"
+        end
+
+        expect(mapper.scoped_blocks).to be_empty
+      end
+
+      it "uses custom path when scope: { path: ... }" do
+        mapper.with_admin_gate(root: "admin", scope: { path: "backend" }) do
+          mount "SomeEngine", at: "/dashboard"
+        end
+
+        expect(mapper.scoped_blocks).to eq(["backend"])
+        expect(AdminGate::Routes.paths).to include("admin")
+      end
     end
 
-    it "can be called multiple times" do
-      mapper.with_admin_gate do
-        mount "SidekiqWeb", at: "sidekiq"
+    describe "mounting engines" do
+      it "mounts engines within the scope" do
+        mapper.with_admin_gate(root: "mission_control") do
+          mount "JobsEngine", at: "/jobs"
+          mount "StorageEngine", at: "/storage"
+        end
+
+        expect(mapper.mounted_apps).to include(
+          { app: "JobsEngine", at: "/jobs", options: {} },
+          { app: "StorageEngine", at: "/storage", options: {} }
+        )
       end
 
-      mapper.with_admin_gate do
-        mount "PgHero", at: "pghero"
-      end
+      it "mounts engines without scope when scope: false" do
+        mapper.with_admin_gate(root: "sidekiq", scope: false) do
+          mount "SidekiqWeb", at: "/sidekiq"
+        end
 
-      expect(AdminGate::Routes.paths).to include("sidekiq", "pghero")
+        expect(mapper.mounted_apps).to include({ app: "SidekiqWeb", at: "/sidekiq", options: {} })
+        expect(mapper.scoped_blocks).to be_empty
+      end
+    end
+
+    describe "without block" do
+      it "registers path without executing block" do
+        mapper.with_admin_gate(root: "admin")
+
+        expect(AdminGate::Routes.paths).to include("admin")
+      end
     end
   end
 end

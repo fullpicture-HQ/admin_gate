@@ -1,6 +1,6 @@
 # AdminGate
 
-HTTP Basic Auth protection for mounted Rails engines (Sidekiq, PgHero, MissionControl, etc.)
+HTTP Basic Auth protection for Rails routes and mounted engines (Sidekiq, PgHero, MissionControl, etc.)
 
 ## Installation
 
@@ -32,14 +32,60 @@ admin_gate:
 ```ruby
 # config/routes.rb
 Rails.application.routes.draw do
-  with_admin_gate do
-    mount Sidekiq::Web, at: "sidekiq"
-    mount PgHero::Engine, at: "pghero"
+  # Protect mounted engines under a common prefix
+  with_admin_gate(root: "admin") do
+    mount Sidekiq::Web, at: "/sidekiq"
+    mount PgHero::Engine, at: "/pghero"
   end
+  # Routes become: /admin/sidekiq, /admin/pghero
 end
 ```
 
 That's it. Routes inside `with_admin_gate` now require HTTP Basic Auth.
+
+## Usage
+
+### Protect mounted engines
+
+```ruby
+# Routes scoped under /mission_control
+with_admin_gate(root: "mission_control") do
+  mount MissionControl::Jobs::Engine, at: "/jobs"      # → /mission_control/jobs
+  mount ActiveStorageDashboard::Engine, at: "/storage" # → /mission_control/storage
+end
+```
+
+### Protect regular routes
+
+```ruby
+# Routes scoped under /admin
+with_admin_gate(root: "admin") do
+  resources :users
+  resources :settings
+end
+# Routes become: /admin/users, /admin/settings
+```
+
+### Without auto-scoping
+
+Use `scope: false` when you want to manage paths yourself:
+
+```ruby
+with_admin_gate(root: "sidekiq", scope: false) do
+  mount Sidekiq::Web, at: "/sidekiq"
+end
+```
+
+### Custom scope path
+
+Use `scope: { path: "..." }` when the URL prefix differs from the protected root:
+
+```ruby
+with_admin_gate(root: "admin", scope: { path: "backend" }) do
+  resources :users  # → /backend/users
+end
+# Protects /admin/*, routes live at /backend/*
+```
 
 ## Configuration
 
