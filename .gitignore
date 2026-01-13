@@ -9,3 +9,4 @@
 *.gem
 Gemfile.lock
 spec/dummy/config/credentials/*.key
+spec/dummy/log/
