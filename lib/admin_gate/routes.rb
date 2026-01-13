@@ -40,6 +40,8 @@ module AdminGate
     def with_admin_gate(&block)
       original_mount = method(:mount)
 
+      # Temporarily override mount to register paths
+      singleton_class.silence_redefinition_of_method(:mount) if singleton_class.respond_to?(:silence_redefinition_of_method)
       define_singleton_method(:mount) do |app, at: nil, **options|
         AdminGate::Routes.add(at) if at
         original_mount.call(app, at: at, **options)
@@ -47,6 +49,8 @@ module AdminGate
 
       instance_eval(&block)
 
+      # Restore original mount
+      singleton_class.silence_redefinition_of_method(:mount) if singleton_class.respond_to?(:silence_redefinition_of_method)
       define_singleton_method(:mount, original_mount)
     end
   end

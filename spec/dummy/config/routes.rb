@@ -1,16 +1,12 @@
 # frozen_string_literal: true
 
-# Fake engine for testing
-class FakeAdminEngine
-  def self.call(env)
-    [200, { "Content-Type" => "text/plain" }, ["FakeAdminEngine OK"]]
-  end
+# Fake engines for testing (only define once)
+unless defined?(FakeAdminEngine)
+  FakeAdminEngine = ->(env) { [200, { "Content-Type" => "text/plain" }, ["FakeAdminEngine OK"]] }
 end
 
-class FakeMonitoringEngine
-  def self.call(env)
-    [200, { "Content-Type" => "text/plain" }, ["FakeMonitoringEngine OK"]]
-  end
+unless defined?(FakeMonitoringEngine)
+  FakeMonitoringEngine = ->(env) { [200, { "Content-Type" => "text/plain" }, ["FakeMonitoringEngine OK"]] }
 end
 
 Rails.application.routes.draw do
