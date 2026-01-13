@@ -1,6 +1,34 @@
 # AdminGate
 
-HTTP Basic Auth protection for Rails routes and mounted engines (Sidekiq, PgHero, MissionControl, etc.)
+Declarative HTTP Basic Auth for Rails routes. Protect mounted engines and namespaces without touching controllers.
+
+## The Problem
+
+Rails' built-in `http_basic_authenticate_with` works at the controller level:
+
+```ruby
+class AdminController < ApplicationController
+  http_basic_authenticate_with name: "admin", password: "secret"
+end
+```
+
+This doesn't work for mounted Rack applications like Sidekiq, PgHero, or MissionControl - they don't inherit from your controllers. You'd need to monkey-patch each engine or wrap them in custom controllers.
+
+## The Solution
+
+AdminGate operates at the Rack middleware level, intercepting requests before they reach Rails routing. You declare protection directly in `routes.rb`, right where you define the routes:
+
+```ruby
+with_admin_gate(root: "admin") do
+  mount Sidekiq::Web, at: "/sidekiq"
+  mount PgHero::Engine, at: "/pghero"
+end
+```
+
+- Works with any mounted Rack app or Rails engine
+- Works with regular Rails routes (namespaces, resources)
+- Single place to manage auth for admin routes
+- Flexible credential sources (Rails credentials, env vars, custom authenticator)
 
 ## Installation
 
